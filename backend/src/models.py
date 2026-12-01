@@ -8,6 +8,8 @@ users = Table(
     "users", metadata,
     Column("email", String(160), primary_key=True),
     Column("role", String(16), nullable=False),
+    Column("institution", String(40)),
+    Column("can_audit", Boolean, nullable=False, server_default="true"),
     Column("password_hash", String(256), nullable=False),
 )
 inputs = Table(
@@ -39,6 +41,15 @@ results = Table(
     Column("run_id", String(36), ForeignKey("runs.id"), primary_key=True),
     Column("checksum", String(64), nullable=False),
     Column("evidence", JSON, nullable=False),
+)
+bookings = Table(
+    "bookings", metadata,
+    Column("input_id", String(36), ForeignKey("input_batches.id"), primary_key=True),
+    Column("line_id", String(40), primary_key=True),
+    Column("institution", String(40), primary_key=True),
+    Column("cents", BigInteger, nullable=False),
+    Column("run_id", String(36), ForeignKey("runs.id"), nullable=False),
+    Column("created_at_ms", BigInteger, nullable=False),
 )
 audits = Table(
     "audit_events", metadata,

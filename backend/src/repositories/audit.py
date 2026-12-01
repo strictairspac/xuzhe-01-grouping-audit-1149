@@ -1,11 +1,11 @@
-from sqlalchemy import select
+from sqlalchemy import Connection, select
 
 from src.database import engine
 from src.encoding import new_id, now_ms
 from src.models import audits
 
 
-def record(connection, actor: str, action: str, subject: str) -> None:
+def record(connection: Connection, actor: str, action: str, subject: str) -> None:
     connection.execute(audits.insert().values(
         id=new_id(), actor=actor, action=action, subject=subject, created_at_ms=now_ms(),
     ))

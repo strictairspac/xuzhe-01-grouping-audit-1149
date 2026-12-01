@@ -27,3 +27,4 @@ def profile():
 @router.get("/api/audit", dependencies=[Depends(is_admin)])
 def audit(limit: int = Query(20, ge=1, le=100), offset: int = Query(0, ge=0)):
     return {"items": list_audits(limit, offset), "limit": limit, "offset": offset}
+

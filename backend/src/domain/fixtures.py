@@ -2,6 +2,7 @@ SAMPLE = {
     "packages": [
         {
             "package_id": "BOX-GLASS-13",
+            "institution": "NMC",
             "route": "EAST",
             "care": "humidity",
             "crates": 2,
@@ -10,6 +11,7 @@ SAMPLE = {
         },
         {
             "package_id": "BOX-INK-27",
+            "institution": "NMC",
             "route": "EAST",
             "care": "humidity",
             "crates": 1,
@@ -18,6 +20,7 @@ SAMPLE = {
         },
         {
             "package_id": "BOX-COIN-04",
+            "institution": "NMC",
             "route": "EAST",
             "care": None,
             "crates": 1,
@@ -26,6 +29,7 @@ SAMPLE = {
         },
         {
             "package_id": "BOX-BRONZE-11",
+            "institution": "PMU",
             "route": "WEST",
             "care": "shock",
             "crates": 1,
@@ -34,8 +38,43 @@ SAMPLE = {
         },
     ],
     "invoice_lines": [
-        {"line_id": "INV-041", "route": "EAST", "care": "humidity", "billed_cents": 4600},
-        {"line_id": "INV-042", "route": "EAST", "care": None, "billed_cents": 900},
-        {"line_id": "INV-043", "route": "SOUTH", "care": "dry", "billed_cents": 700},
+        {
+            "line_id": "INV-041",
+            "route": "EAST",
+            "care": "humidity",
+            "billed_cents": 4600,
+            "allocations": [{"institution": "NMC", "cents": 4600}],
+        },
+        {
+            "line_id": "INV-042",
+            "route": "EAST",
+            "care": None,
+            "billed_cents": 900,
+            "allocations": [{"institution": "NMC", "cents": 900}],
+        },
+        {
+            "line_id": "INV-043",
+            "route": "SOUTH",
+            "care": "dry",
+            "billed_cents": 700,
+            "allocations": [{"institution": "PMU", "cents": 700}],
+        },
+        {
+            "line_id": "INV-044",
+            "route": "WEST",
+            "care": "shock",
+            "billed_cents": 2400,
+            "allocations": [
+                {"institution": "NMC", "cents": 1400},
+                {"institution": "PMU", "cents": 1000},
+            ],
+        },
+        {
+            "line_id": "INV-045",
+            "route": "SOUTH",
+            "care": "dry",
+            "billed_cents": 500,
+            "allocations": [],
+        },
     ],
 }

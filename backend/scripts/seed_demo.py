@@ -14,14 +14,23 @@ from src.repositories.seed import insert_if_missing
 from src.security.passwords import hash_password
 
 
+DEMO_USERS = (
+    {"email": "admin@demo.local", "role": Role.ADMIN, "institution": None},
+    {"email": "finance@demo.local", "role": Role.FINANCE, "institution": None},
+    {"email": "operator@demo.local", "role": Role.OPERATOR, "institution": None},
+    {"email": "viewer@demo.local", "role": Role.VIEWER, "institution": None},
+    {"email": "nmc@demo.local", "role": Role.VIEWER, "institution": "NMC"},
+    {"email": "pmu@demo.local", "role": Role.VIEWER, "institution": "PMU"},
+)
+
+
 def seed() -> dict:
     parsed = Payload.model_validate(SAMPLE).model_dump(mode="json")
     with engine.begin() as connection:
-        for role in Role:
-            email = f"{role}@demo.local"
-            if connection.execute(select(users.c.email).where(users.c.email == email)).first() is None:
+        for demo in DEMO_USERS:
+            if connection.execute(select(users.c.email).where(users.c.email == demo["email"])).first() is None:
                 insert_if_missing(connection, users, {
-                    "email": email, "role": role, "password_hash": hash_password(DEMO_PASSWORD),
+                    **demo, "can_audit": True, "password_hash": hash_password(DEMO_PASSWORD),
                 }, "email")
         demo_id = str(uuid5(NAMESPACE_URL, f"{PROJECT}/demo"))
         insert_if_missing(connection, inputs, {

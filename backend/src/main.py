@@ -6,16 +6,15 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from scripts.seed_demo import seed
 from src.config import SEED_DEMO
-from src.database import engine
+from src.database import engine, ensure_schema
 from src.domain.spec import TITLE
 from src.http_support import database_error, request_metadata
-from src.models import metadata
-from src.routes import auth, batches, runs, system
+from src.routes import auth, batches, runs, system, users
 
 
 @asynccontextmanager
 async def lifespan(_app):
-    metadata.create_all(engine)
+    ensure_schema()
     if SEED_DEMO:
         try:
             seed()
@@ -28,5 +27,5 @@ async def lifespan(_app):
 app = FastAPI(title=TITLE, lifespan=lifespan, docs_url=None, redoc_url=None)
 app.middleware("http")(request_metadata)
 app.add_exception_handler(SQLAlchemyError, database_error)
-for section in (system, auth, batches, runs):
+for section in (system, auth, batches, runs, users):
     app.include_router(section.router)

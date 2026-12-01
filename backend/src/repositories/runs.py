@@ -44,7 +44,7 @@ def claim_next():
             status=Status.RUNNING, attempts=row["attempts"] + 1, claim=claim, lease_at_ms=now + LEASE_MS,
         ))
         payload = connection.execute(select(inputs.c.payload).where(inputs.c.id == row["input_id"])).scalar_one()
-        return row["id"], claim, row["actor"], payload
+        return row["id"], claim, row["actor"], payload, row["input_id"]
 
 
 def finish(run_id: str, claim: str, actor: str, evidence=None, error=None) -> bool:

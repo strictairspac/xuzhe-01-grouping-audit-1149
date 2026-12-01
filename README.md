@@ -13,9 +13,9 @@
 
 ## 核心机制
 
-PostgreSQL 用 GROUPING SETS 一次计算明细、线路、类别和全批金额，用 GROUPING 位掩码区分真实空类别与汇总层。Python 核对整数分差额、单边记录及待补类。
+PostgreSQL 用 GROUPING SETS 一次计算按馆明细、线路、类别和全批金额，用 GROUPING 位掩码区分真实空类别与汇总层。Python 核对整数分差额、单边记录及待补类，并按馆拆分差异单。
 
-金额为人民币分，按箱计基本费，保全费按每箱每满或不足 30 分钟进位，不含税。类别未知时暂计基本费且标记待补。
+金额为人民币分，按箱计基本费，保全费按每箱每满或不足 30 分钟进位，不含税。类别未知时暂计基本费且标记待补。跨馆承运账单须各馆分摊相加对上原单才入账，未分清的账单挂起待下次确认。
 
 ## 启动
 
@@ -38,14 +38,32 @@ API 网关 `http://127.0.0.1:18470`。直接后端端口为 `19470`，数据库�
 
 ## 演示权限
 
-三个账户共用本地演示密码 `Xuzhe-lab-2026`。关闭 `SEED_DEMO` 后启动时跳过演示种子。
+本地演示账户共用密码 `Xuzhe-lab-2026`。关闭 `SEED_DEMO` 后启动时跳过演示种子。
 如需接入其他客户端，使用实际配置覆盖示例签名密钥及数据库口令。
 
-| 账户 | 能力 |
-|---|---|
-| `viewer@demo.local` | 读取输入、任务和下载已完成证据 |
-| `operator@demo.local` | 读取并提交输入和执行任务 |
-| `admin@demo.local` | 以上权限及读取审计记录 |
+| 账户 | 机构 | 能力 |
+|---|---|---|
+| `finance@demo.local` | 整批 | 查看整批差异单、各馆小计与挂起账单 |
+| `nmc@demo.local` | NMC | 只看 NMC 本馆差异单与线路、类别小计 |
+| `pmu@demo.local` | PMU | 只看 PMU 本馆差异单与线路、类别小计 |
+| `operator@demo.local` | — | 读取并提交输入和执行任务，无差异单权限 |
+| `viewer@demo.local` | — | 读取输入、任务；无差异单权限 |
+| `admin@demo.local` | — | 以上权限、账户与查账权限管理、审计记录 |
+
+管理员可用 `POST /api/users/access` 撤回某账户的查账权限，撤回后该账户对**历史**差异单的
+查阅（`/api/runs/{id}/evidence`）和导出（`/api/runs/{id}/export`）同样立即返回 403。
+`GET /api/users` 查看各账户当前的 `can_audit` 状态。
+
+## 按馆差异单与分摊规则
+
+- 护箱单每箱记录所属馆 `institution`；批次结果按馆出具差异单，线路与类别小计只在本馆内累计。
+- 承运账单可拆成多条 `allocations`（馆别 + 金额，分为整数分）。只有各馆份额**相加等于**
+  `billed_cents` 时才整单入账；未分摊或分摊不足/超额的单据记为挂起（`held_bills`），
+  其余单据照常结算。
+- 入账金额写入 `bookings` 账本，后续批次重算、重跑都以此为准；同一账单的多馆份额在同一事务内
+  一次性写入，并配合按批次的咨询锁，保证并发确认时整单入账或整单留待下次。
+- 整批视角（`scope: batch`）包含所有馆的差异单、整批合计和挂起账单；机构账户只拿到
+  `scope: institution` 的单一差异单，看不到整批合计、其他馆数据和挂起账单明细。
 
 ## 业务交班剧本
 
@@ -54,8 +72,9 @@ API 网关 `http://127.0.0.1:18470`。直接后端端口为 `19470`，数据库�
 3. GET `/api/batches` 获取交班样本 ID，再 GET `/api/batches/{id}` 读取输入和校验和。
 4. POST `/api/batches` 保存这次交班快照，请求示例如下。
 5. POST `/api/runs` 携带 `{"input_id":"<新批次 ID>"}` 创建后台执行。
-6. GET `/api/runs/{id}` 直到状态为 `succeeded`，检查证据。
-7. GET `/api/runs/{id}/export` 下载 JSON。管理员可以从 `/api/audit` 查到创建、排队和完成记录。
+6. GET `/api/runs/{id}` 直到状态为 `succeeded`。
+7. GET `/api/runs/{id}/evidence` 查看按馆差异单（需查账权限），GET `/api/runs/{id}/export` 下载 JSON。
+   管理员可以从 `/api/audit` 查到创建、排队和完成记录。
 
 ```json
 {
@@ -64,6 +83,7 @@ API 网关 `http://127.0.0.1:18470`。直接后端端口为 `19470`，数据库�
     "packages": [
       {
         "package_id": "BOX-GLASS-13",
+        "institution": "NMC",
         "route": "EAST",
         "care": "humidity",
         "crates": 2,
@@ -72,6 +92,7 @@ API 网关 `http://127.0.0.1:18470`。直接后端端口为 `19470`，数据库�
       },
       {
         "package_id": "BOX-INK-27",
+        "institution": "NMC",
         "route": "EAST",
         "care": "humidity",
         "crates": 1,
@@ -80,6 +101,7 @@ API 网关 `http://127.0.0.1:18470`。直接后端端口为 `19470`，数据库�
       },
       {
         "package_id": "BOX-COIN-04",
+        "institution": "NMC",
         "route": "EAST",
         "care": null,
         "crates": 1,
@@ -88,6 +110,7 @@ API 网关 `http://127.0.0.1:18470`。直接后端端口为 `19470`，数据库�
       },
       {
         "package_id": "BOX-BRONZE-11",
+        "institution": "PMU",
         "route": "WEST",
         "care": "shock",
         "crates": 1,
@@ -100,24 +123,33 @@ API 网关 `http://127.0.0.1:18470`。直接后端端口为 `19470`，数据库�
         "line_id": "INV-041",
         "route": "EAST",
         "care": "humidity",
-        "billed_cents": 4600
+        "billed_cents": 4600,
+        "allocations": [{"institution": "NMC", "cents": 4600}]
       },
       {
-        "line_id": "INV-042",
-        "route": "EAST",
-        "care": null,
-        "billed_cents": 900
+        "line_id": "INV-044",
+        "route": "WEST",
+        "care": "shock",
+        "billed_cents": 2400,
+        "allocations": [
+          {"institution": "NMC", "cents": 1400},
+          {"institution": "PMU", "cents": 1000}
+        ]
       },
       {
-        "line_id": "INV-043",
+        "line_id": "INV-045",
         "route": "SOUTH",
         "care": "dry",
-        "billed_cents": 700
+        "billed_cents": 500,
+        "allocations": []
       }
     ]
   }
 }
 ```
+
+`INV-044` 为跨馆账单，按 1400/1000 分摊后合计 2400 才整单入账；`INV-045` 未分清单，
+先挂起，不影响其余单据结算。
 
 ## 目录与配置
 

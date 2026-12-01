@@ -13,6 +13,7 @@ class Record(BaseModel):
 
 class Package(Record):
     package_id: Code
+    institution: Code
     route: Code
     care: Care | None
     crates: int = Field(ge=1, le=20)
@@ -20,11 +21,28 @@ class Package(Record):
     controlled_minutes: int = Field(ge=0, le=1440)
 
 
+class Allocation(Record):
+    institution: Code
+    cents: int = Field(ge=0, le=20_000_000)
+
+
 class CarrierLine(Record):
     line_id: Code
     route: Code
     care: Care | None
     billed_cents: int = Field(ge=0, le=20_000_000)
+    allocations: list[Allocation] = Field(default_factory=list, max_length=100)
+
+    @model_validator(mode="after")
+    def require_unique_institutions(self) -> "CarrierLine":
+        institutions = [allocation.institution for allocation in self.allocations]
+        if len(set(institutions)) != len(institutions):
+            raise ValueError("allocations.institution 必须唯一")
+        return self
+
+    @property
+    def allocated_cents(self) -> int:
+        return sum(allocation.cents for allocation in self.allocations)
 
 
 class Payload(Record):
